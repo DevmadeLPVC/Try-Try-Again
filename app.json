@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "MEDPATH",
+    "slug": "medpath-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {"backgroundColor": "#10111B"},
+    "ios": {"supportsTablet": true, "bundleIdentifier": "com.example.medpath"},
+    "android": {"package": "com.example.medpath", "adaptiveIcon": {"backgroundColor": "#10111B"}}
+  }
+}
