@@ -110,11 +110,25 @@ Score each rubric category from 0 to 100. Use the exact category names provided.
     messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
     temperature: 0.2,
     max_tokens: 1200,
-    response_format: { type: "json_object" },
+    // Avoid WebLLM's JSON grammar matcher: it currently fails for this
+    // Qwen3.5 model/runtime combination before generation begins.
   });
   const raw = result.choices?.[0]?.message?.content;
   if (!raw) throw new Error("The local model returned an empty evaluation. Please try again.");
-  const parsed = JSON.parse(raw);
+
+  // The prompt requests JSON, but some models may wrap it in Markdown fences
+  // or add a short preamble. Extract the JSON object defensively.
+  const jsonStart = raw.indexOf("{");
+  const jsonEnd = raw.lastIndexOf("}");
+  if (jsonStart < 0 || jsonEnd <= jsonStart) {
+    throw new Error("The local model returned a response that was not valid JSON. Please try again.");
+  }
+  let parsed: any;
+  try {
+    parsed = JSON.parse(raw.slice(jsonStart, jsonEnd + 1));
+  } catch {
+    throw new Error("The local model's evaluation was incomplete or malformed. Please try again.");
+  }
   const categories = rubric.map((item) => {
     const found = (parsed.categories || []).find((c: any) => c.name === item.name);
     return { name: item.name, score: Math.max(0, Math.min(100, Number(found?.score) || 0)), feedback: String(found?.feedback || "No category feedback returned.") };
