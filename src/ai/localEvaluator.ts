@@ -1,0 +1,138 @@
+import { CreateMLCEngine, type MLCEngine } from "@mlc-ai/web-llm";
+
+export const MEDPATH_MODEL = "Qwen3.5-2B-q4f16_1-MLC";
+export type EntryType = "reflection" | "personal_statement" | "activity";
+
+export type Evaluation = {
+  id: string;
+  entryType: EntryType;
+  entryId: string;
+  evaluatedText: string;
+  score: number;
+  letterGrade: string;
+  categories: { name: string; score: number; feedback: string }[];
+  strengths: string[];
+  improvements: string[];
+  recommendations: string[];
+  followUpQuestions: string[];
+  createdAt: string;
+};
+
+const RUBRICS: Record<EntryType, { name: string; weight: number }[]> = {
+  reflection: [
+    { name: "Prompt relevance", weight: 20 },
+    { name: "Specificity and detail", weight: 20 },
+    { name: "Personal insight", weight: 25 },
+    { name: "Growth and learning", weight: 20 },
+    { name: "Communication", weight: 15 },
+  ],
+  personal_statement: [
+    { name: "Motivation for medicine", weight: 20 },
+    { name: "Narrative and organization", weight: 20 },
+    { name: "Reflection and insight", weight: 25 },
+    { name: "Authenticity and supporting experiences", weight: 20 },
+    { name: "Writing quality", weight: 15 },
+  ],
+  activity: [
+    { name: "Clarity and organization", weight: 20 },
+    { name: "Specificity and detail", weight: 20 },
+    { name: "Contribution and impact", weight: 20 },
+    { name: "Reflection and personal growth", weight: 25 },
+    { name: "Writing quality", weight: 15 },
+  ],
+};
+
+let engine: MLCEngine | null = null;
+let loading: Promise<MLCEngine> | null = null;
+
+export function checkLocalAICompatibility() {
+  const gpu = typeof navigator !== "undefined" ? (navigator as any).gpu : undefined;
+  return {
+    supported: Boolean(gpu),
+    reason: gpu ? "" : "This browser or device does not currently expose WebGPU. Try an updated version of Chrome or Edge on a compatible computer.",
+  };
+}
+
+export async function initializeLocalAI(onProgress?: (text: string) => void) {
+  if (engine) return engine;
+  if (loading) return loading;
+  const capability = checkLocalAICompatibility();
+  if (!capability.supported) throw new Error(capability.reason);
+  loading = CreateMLCEngine(
+    MEDPATH_MODEL,
+    { initProgressCallback: (report) => onProgress?.(report.text) },
+    { context_window_size: 8192 },
+  );
+  try {
+    engine = await loading;
+    return engine;
+  } finally {
+    loading = null;
+  }
+}
+
+function letterGrade(score: number) {
+  if (score >= 93) return "A";
+  if (score >= 90) return "A-";
+  if (score >= 87) return "B+";
+  if (score >= 83) return "B";
+  if (score >= 80) return "B-";
+  if (score >= 77) return "C+";
+  if (score >= 73) return "C";
+  if (score >= 70) return "C-";
+  if (score >= 60) return "D";
+  return "F";
+}
+
+export async function evaluateEntry(
+  entryType: EntryType,
+  text: string,
+  entryId: string,
+  onProgress?: (text: string) => void,
+): Promise<Evaluation> {
+  if (!text.trim()) throw new Error("Add a response before requesting an evaluation.");
+  const model = await initializeLocalAI(onProgress);
+  const rubric = RUBRICS[entryType];
+  const system = `You are MEDPATH, a rigorous but encouraging premedical writing coach. Evaluate only the writing and evidence actually present. Never infer or invent experiences, patient details, impact, motivations, or achievements. Do not reward jargon, dramatic language, length, or keyword stuffing. A short authentic response can score well if it demonstrates insight. Be constructive and specific. This is developmental writing feedback, not an admissions prediction or a clinical assessment.
+Return ONLY valid JSON with this shape:
+{"categories":[{"name":"rubric category","score":0,"feedback":"specific evidence-based feedback"}],"strengths":["..."],"improvements":["..."],"recommendations":["..."],"followUpQuestions":["..."],"rationale":"brief overall assessment"}
+Score each rubric category from 0 to 100. Use the exact category names provided. If evidence is missing, say so; do not fabricate it.`;
+  const prompt = `ENTRY TYPE: ${entryType}\nRUBRIC (category and weight): ${JSON.stringify(rubric)}\nSTUDENT RESPONSE:\n${text}`;
+  const result = await model.chat.completions.create({
+    messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
+    temperature: 0.2,
+    max_tokens: 1200,
+    response_format: { type: "json_object" },
+  });
+  const raw = result.choices?.[0]?.message?.content;
+  if (!raw) throw new Error("The local model returned an empty evaluation. Please try again.");
+  const parsed = JSON.parse(raw);
+  const categories = rubric.map((item) => {
+    const found = (parsed.categories || []).find((c: any) => c.name === item.name);
+    return { name: item.name, score: Math.max(0, Math.min(100, Number(found?.score) || 0)), feedback: String(found?.feedback || "No category feedback returned.") };
+  });
+  const score = Math.round(categories.reduce((sum, c, i) => sum + c.score * rubric[i].weight / 100, 0));
+  const evaluation: Evaluation = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    entryType, entryId, evaluatedText: text, score, letterGrade: letterGrade(score),
+    categories,
+    strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
+    improvements: Array.isArray(parsed.improvements) ? parsed.improvements : [],
+    recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations : [],
+    followUpQuestions: Array.isArray(parsed.followUpQuestions) ? parsed.followUpQuestions : [],
+    createdAt: new Date().toISOString(),
+  };
+  saveEvaluation(evaluation);
+  return evaluation;
+}
+
+const HISTORY_KEY = "medpath.local-ai.evaluation-history.v1";
+export function getEvaluationHistory(): Evaluation[] {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; }
+}
+function saveEvaluation(evaluation: Evaluation) {
+  if (typeof localStorage === "undefined") return;
+  const history = getEvaluationHistory();
+  history.unshift(evaluation);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, 100)));
+}
