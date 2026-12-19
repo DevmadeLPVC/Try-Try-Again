@@ -1,6 +1,7 @@
 import { CreateMLCEngine, type MLCEngine } from "@mlc-ai/web-llm";
 
 export const MEDPATH_MODEL = "Qwen3.5-2B-q4f16_1-MLC";
+export const MEDPATH_MODEL_FALLBACK = "Qwen3.5-2B-q4f32_1-MLC";
 export type EntryType = "reflection" | "personal_statement" | "activity";
 
 export type Evaluation = {
@@ -58,10 +59,14 @@ export async function initializeLocalAI(onProgress?: (text: string) => void) {
   if (loading) return loading;
   const capability = checkLocalAICompatibility();
   if (!capability.supported) throw new Error(capability.reason);
+  const adapter = await (navigator as any).gpu.requestAdapter();
+  if (!adapter) throw new Error("No compatible WebGPU adapter was found.");
+  const modelId = adapter.features?.has("shader-f16") ? MEDPATH_MODEL : MEDPATH_MODEL_FALLBACK;
+  onProgress?.(`Preparing ${modelId}. The first download is approximately 1 GB and will be cached by your browser.`);
   loading = CreateMLCEngine(
-    MEDPATH_MODEL,
+    modelId,
     { initProgressCallback: (report) => onProgress?.(report.text) },
-    { context_window_size: 8192 },
+    { context_window_size: 4096 },
   );
   try {
     engine = await loading;
