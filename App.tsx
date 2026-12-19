@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { SafeAreaView, ScrollView, View, Text, TextInput, Pressable, StyleSheet, StatusBar } from 'react-native';
 
 type Tab = 'Home' | 'Reflect' | 'Statement' | 'Activities' | 'Readiness';
-const C = { bg:'#0B0B0D', panel:'#171719', panel2:'#242427', ink:'#F5F5F5', muted:'#A6A6AA', lime:'#E53945', purple:'#F16A72', orange:'#F16A72', line:'#38383D' };
+const C = { bg:'#0B0B0D', panel:'#171719', panel2:'#242427', ink:'#F5F5F5', muted:'#A6A6AA', red:'#FF626B', softRed:'#FF8A91', lime:'#FF626B', purple:'#FF8A91', orange:'#FF8A91', line:'#38383D' };
 const tabs: Tab[] = ['Home','Reflect','Statement','Activities','Readiness'];
 const questions = [
   'What first motivated you to pursue this healthcare experience?',
