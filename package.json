@@ -17,7 +17,8 @@
     "react-native": "0.81.4",
     "@expo/metro-runtime": "~6.1.2",
     "react-dom": "19.1.0",
-    "react-native-web": "^0.21.0"
+    "react-native-web": "^0.21.0",
+    "@mlc-ai/web-llm": "0.2.89"
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
