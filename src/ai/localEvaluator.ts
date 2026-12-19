@@ -63,11 +63,14 @@ export async function initializeLocalAI(onProgress?: (text: string) => void) {
   if (!adapter) throw new Error("No compatible WebGPU adapter was found.");
   const modelId = adapter.features?.has("shader-f16") ? MEDPATH_MODEL : MEDPATH_MODEL_FALLBACK;
   onProgress?.(`Preparing ${modelId}. The first download is approximately 1 GB and will be cached by your browser.`);
-  loading = CreateMLCEngine(
-    modelId,
-    { initProgressCallback: (report) => onProgress?.(report.text) },
-    { context_window_size: 4096 },
-  );
+  loading = CreateMLCEngine(modelId, {
+    context_window_size: 4096,
+    initProgressCallback: (report) => {
+      // WebLLM reports "Finish loading on WebGPU" when model initialization
+      // has completed. Keep this visible as progress while the promise settles.
+      onProgress?.(report.text || 'Initializing local model on WebGPU…');
+    },
+  });
   try {
     engine = await loading;
     return engine;
