@@ -19,7 +19,7 @@ export type Evaluation = {
   createdAt: string;
 };
 
-const RUBRICS: Record<EntryType, { name: string; weight: number }[]> = {
+const RUBRICS: Record<EntryType, { name: string; weight: number; guidance?: string }[]> = {
   reflection: [
     { name: "Prompt relevance", weight: 20 },
     { name: "Specificity and detail", weight: 20 },
