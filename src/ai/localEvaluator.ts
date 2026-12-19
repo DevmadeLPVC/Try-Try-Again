@@ -101,7 +101,7 @@ export async function evaluateEntry(
   if (!text.trim()) throw new Error("Add a response before requesting an evaluation.");
   const model = await initializeLocalAI(onProgress);
   const rubric = RUBRICS[entryType];
-  const system = `You are MEDPATH, a rigorous but encouraging premedical writing coach. Evaluate only the writing and evidence actually present. Never infer or invent experiences, patient details, impact, motivations, or achievements. Do not reward jargon, dramatic language, length, or keyword stuffing. A short authentic response can score well if it demonstrates insight. Be constructive and specific. This is developmental writing feedback, not an admissions prediction or a clinical assessment.
+  const system = `You are MEDPATH, a rigorous but encouraging premedical writing coach. Evaluate only the writing and evidence actually present. Never infer or invent experiences, patient details, impact, motivations, or achievements. Do not reward jargon, dramatic language, length, or keyword stuffing. A short authentic response can score well if it demonstrates insight. Be constructive and specific. This is developmental writing feedback, not an admissions prediction or a clinical assessment. Keep feedback concise: one sentence per category, at most 2 strengths, 2 improvements, 2 recommendations, and 2 follow-up questions. Avoid repeating the same point across fields.
 Return ONLY valid JSON with this shape:
 {"categories":[{"name":"rubric category","score":0,"feedback":"specific evidence-based feedback"}],"strengths":["..."],"improvements":["..."],"recommendations":["..."],"followUpQuestions":["..."],"rationale":"brief overall assessment"}
 Score each rubric category from 0 to 100. Use the exact category names provided. If evidence is missing, say so; do not fabricate it.`;
@@ -109,7 +109,7 @@ Score each rubric category from 0 to 100. Use the exact category names provided.
   const result = await model.chat.completions.create({
     messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
     temperature: 0.2,
-    max_tokens: 1200,
+    max_tokens: 850,
     // Avoid WebLLM's JSON grammar matcher: it currently fails for this
     // Qwen3.5 model/runtime combination before generation begins.
   });
