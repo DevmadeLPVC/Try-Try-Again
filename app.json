@@ -5,8 +5,8 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "splash": {"backgroundColor": "#0B0B0D"},
+    "splash": {"backgroundColor": "#10111B"},
     "ios": {"supportsTablet": true, "bundleIdentifier": "com.example.medpath"},
-    "android": {"package": "com.example.medpath", "adaptiveIcon": {"backgroundColor": "#0B0B0D"}}
+    "android": {"package": "com.example.medpath", "adaptiveIcon": {"backgroundColor": "#10111B"}}
   }
 }
