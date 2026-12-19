@@ -25,7 +25,7 @@ jobs:
       - name: Install Expo web dependencies
         run: npx expo install react-dom react-native-web @expo/metro-runtime
       - name: Export web app
-        run: npx expo export --platform web --output-dir dist --base-url /Try-Try-Again/
+        run: npx expo export --platform web
       - name: Add nojekyll
         run: touch dist/.nojekyll
       - name: Upload Pages artifact
