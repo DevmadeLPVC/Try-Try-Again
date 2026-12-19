@@ -28,11 +28,11 @@ const RUBRICS: Record<EntryType, { name: string; weight: number }[]> = {
     { name: "Communication", weight: 15 },
   ],
   personal_statement: [
-    { name: "Motivation for medicine", weight: 20 },
-    { name: "Narrative and organization", weight: 20 },
-    { name: "Reflection and insight", weight: 25 },
-    { name: "Authenticity and supporting experiences", weight: 20 },
-    { name: "Writing quality", weight: 15 },
+    { name: "Clear and personal motivation for medicine", weight: 25, guidance: "Does the essay answer why the applicant wants to become a physician, with a convincing personal rationale rather than a generic desire to help? Do experiences meaningfully support that rationale?" },
+    { name: "Applicant-centered narrative and coherence", weight: 20, guidance: "Does the essay maintain the applicant as its central subject, even when describing patients, family, mentors, or other people? Do the experiences build a coherent throughline rather than read like a résumé or list?" },
+    { name: "Specificity and individual perspective", weight: 20, guidance: "Are concrete, truthful details and the applicant's own observations, choices, and perspective used to make the story distinctive? Could this essay plausibly belong to this applicant rather than almost anyone?" },
+    { name: "Reflection, depth, and readiness to grow", weight: 25, guidance: "Does the applicant explain how experiences changed their understanding, values, or goals? Does the essay reveal qualities relevant to compassionate, thoughtful medicine through evidence and nuanced reflection, not just labels?" },
+    { name: "Authentic and effective communication", weight: 10, guidance: "Is the writing clear, engaging, and natural? Does the style serve the story without sounding inflated, overly polished, clichéd, or performative?" },
   ],
   activity: [
     { name: "Clarity and organization", weight: 20 },
@@ -101,11 +101,22 @@ export async function evaluateEntry(
   if (!text.trim()) throw new Error("Add a response before requesting an evaluation.");
   const model = await initializeLocalAI(onProgress);
   const rubric = RUBRICS[entryType];
-  const system = `You are MEDPATH, a rigorous but encouraging premedical writing coach. Evaluate only the writing and evidence actually present. Never infer or invent experiences, patient details, impact, motivations, or achievements. Do not reward jargon, dramatic language, length, or keyword stuffing. A short authentic response can score well if it demonstrates insight. Be constructive and specific. This is developmental writing feedback, not an admissions prediction or a clinical assessment. Keep feedback concise: one sentence per category, at most 2 strengths, 2 improvements, 2 recommendations, and 2 follow-up questions. Avoid repeating the same point across fields.
+  const system = `You are MEDPATH, a rigorous but encouraging premedical writing coach. Evaluate only the writing and evidence actually present. Never infer or invent experiences, patient details, impact, motivations, or achievements. Do not reward jargon, dramatic language, length, prestige, clinical exposure, adversity, or keyword stuffing. Do not penalize an applicant for lacking a particular type of experience, specialty exposure, dramatic hardship, or polished literary style. A short authentic response can score well if it demonstrates insight. Be constructive and specific. This is developmental writing feedback, not an admissions prediction or a clinical assessment.
+
+For a MEDICAL SCHOOL PERSONAL STATEMENT, apply these principles:
+- The central question is WHY THIS APPLICANT WANTS TO PRACTICE MEDICINE. The essay should make that motivation understandable and personally grounded; simply saying "I want to help people" or listing healthcare experiences is not enough.
+- Keep the applicant at the center. When the essay describes a patient, family member, mentor, or other person, assess whether it returns to what the applicant noticed, felt, questioned, learned, chose, or changed. Respect the dignity and privacy of people described.
+- Reward concrete, relevant details that reveal the applicant's own perspective. Distinctiveness comes from truthful personal observation and interpretation, not unusual experiences, impressive credentials, namedropping, or dramatic storytelling.
+- Look for depth and a coherent throughline. Experiences should support and develop the central motivation rather than become a résumé list. One or a few well-examined experiences can be stronger than many shallow examples.
+- Look for qualities relevant to becoming a thoughtful physician—such as empathy, humility, curiosity, responsibility, resilience, communication, or advocacy—when they are demonstrated through specific actions and reflection. Do not award points merely for naming these qualities.
+- Assess whether the applicant explains how their thinking developed and what kind of physician they hope to become, without requiring a formulaic conclusion, a particular narrative structure, or a claim that one event alone caused the decision.
+- Prioritize meaningful content and authentic communication over ornate prose. Do not reward writing that sounds artificially polished, inflated, or performative.
+
+For reflections and activity entries, use their own rubric and do not apply personal-statement-specific expectations. Keep feedback concise: one sentence per category, at most 2 strengths, 2 improvements, 2 recommendations, and 2 follow-up questions. Avoid repeating the same point across fields.
 Return ONLY valid JSON with this shape:
 {"categories":[{"name":"rubric category","score":0,"feedback":"specific evidence-based feedback"}],"strengths":["..."],"improvements":["..."],"recommendations":["..."],"followUpQuestions":["..."],"rationale":"brief overall assessment"}
-Score each rubric category from 0 to 100. Use the exact category names provided. If evidence is missing, say so; do not fabricate it.`;
-  const prompt = `ENTRY TYPE: ${entryType}\nRUBRIC (category and weight): ${JSON.stringify(rubric)}\nSTUDENT RESPONSE:\n${text}`;
+Score each rubric category from 0 to 100. Use the exact category names provided. Use the rubric guidance and weights supplied by MEDPATH. If evidence is missing, say so; do not fabricate it.`;
+  const prompt = `ENTRY TYPE: ${entryType}\nRUBRIC (category, weight, and evaluation guidance): ${JSON.stringify(rubric)}\nSTUDENT RESPONSE:\n${text}`;
   const result = await model.chat.completions.create({
     messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
     temperature: 0.2,
