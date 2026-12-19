@@ -19,7 +19,8 @@
       }
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "output": "static"
     },
     "experiments": {
       "baseUrl": "/Try-Try-Again"
