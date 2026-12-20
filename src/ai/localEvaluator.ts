@@ -37,7 +37,7 @@ const RUBRICS: Record<EntryType, { name: string; weight: number; guidance?: stri
   ],
   activity: [
     { name: "Clarity and organization", weight: 20, guidance: "Clearly explains the role, responsibilities, and sequence of work." },
-    { name: "Specificity and detail", weight: 20 },
+    { name: "Specificity and detail", weight: 20, guidance: "Uses concrete, truthful actions and details instead of broad claims." },
     { name: "Contribution and impact", weight: 20, guidance: "Identifies the student’s actions and supported effects on others or the team." },
     { name: "Reflection and personal growth", weight: 25, guidance: "Explains learning, perspective, or growth tied to the activity." },
     { name: "Writing quality", weight: 15, guidance: "Uses concise, clear, professional language for an activity entry." },
@@ -107,7 +107,7 @@ export async function evaluateEntry(
     entryType === "personal_statement"
       ? "For personal statements, assess a convincing personal reason for practicing medicine, a coherent applicant-centered narrative, truthful details and individual perspective, meaningful reflection, and authentic clear writing. Do not demand a formula, prestige, extensive exposure, or hardship."
       : "For reflections and activities, assess the supplied categories using concrete actions, contribution, insight, learning, and clear communication appropriate to the entry.",
-    "Return only compact JSON with this shape: {\"categories\":[{\"name\":\"exact category name\",\"score\":0,\"feedback\":\"evidence-based, max 10 words\"}],\"strengths\":[\"specific, max 10 words\"],\"improvements\":[\"specific, max 10 words\"],\"recommendations\":[\"actionable, max 14 words\"],\"followUpQuestions\":[\"one useful question, max 12 words\"]}. Score all five categories 0–100 and use exact names. Return all five. Include one strength, up to two improvements, one recommendation, and one question. For every category, explain the score with a response detail or missing detail, then give one concrete next step. Make comments distinct. Never omit feedback or invent evidence.",
+    "Return only compact JSON with this shape: {\"categories\":[{\"name\":\"exact category name\",\"score\":0,\"feedback\":\"reason and next step, max 18 words\"}],\"strengths\":[\"specific, max 10 words\"],\"improvements\":[\"specific, max 10 words\"],\"recommendations\":[\"actionable, max 14 words\"],\"followUpQuestions\":[\"one useful question, max 12 words\"]}. Score all five categories 0–100 and use exact names. Return all five. Include one strength, up to two improvements, one recommendation, and one question. For every category, explain the score with a response detail or missing detail, then give one concrete next step. Make comments distinct. Never omit feedback or invent evidence.",
   ].join("\n");
   const prompt = [
     `ENTRY TYPE: ${entryType}`,
