@@ -22,11 +22,11 @@ export type Evaluation = {
 
 const RUBRICS: Record<EntryType, { name: string; weight: number; guidance?: string }[]> = {
   reflection: [
-    { name: "Prompt relevance", weight: 20 },
-    { name: "Specificity and detail", weight: 20 },
-    { name: "Personal insight", weight: 25 },
-    { name: "Growth and learning", weight: 20 },
-    { name: "Communication", weight: 15 },
+    { name: "Prompt relevance", weight: 20, guidance: "Answers the reflection prompt directly." },
+    { name: "Specificity and detail", weight: 20, guidance: "Uses concrete actions, observations, and details." },
+    { name: "Personal insight", weight: 25, guidance: "Explains the student’s thoughts and the meaning of the experience." },
+    { name: "Growth and learning", weight: 20, guidance: "Shows what changed, was learned, or will happen next." },
+    { name: "Communication", weight: 15, guidance: "Communicates clearly and naturally in a coherent sequence." },
   ],
   personal_statement: [
     { name: "Clear and personal motivation for medicine", weight: 25, guidance: "Does the essay answer why the applicant wants to become a physician, with a convincing personal rationale rather than a generic desire to help? Do experiences meaningfully support that rationale?" },
@@ -36,11 +36,11 @@ const RUBRICS: Record<EntryType, { name: string; weight: number; guidance?: stri
     { name: "Authentic and effective communication", weight: 10, guidance: "Is the writing clear, engaging, and natural? Does the style serve the story without sounding inflated, overly polished, clichéd, or performative?" },
   ],
   activity: [
-    { name: "Clarity and organization", weight: 20 },
+    { name: "Clarity and organization", weight: 20, guidance: "Clearly explains the role, responsibilities, and sequence of work." },
     { name: "Specificity and detail", weight: 20 },
-    { name: "Contribution and impact", weight: 20 },
-    { name: "Reflection and personal growth", weight: 25 },
-    { name: "Writing quality", weight: 15 },
+    { name: "Contribution and impact", weight: 20, guidance: "Identifies the student’s actions and supported effects on others or the team." },
+    { name: "Reflection and personal growth", weight: 25, guidance: "Explains learning, perspective, or growth tied to the activity." },
+    { name: "Writing quality", weight: 15, guidance: "Uses concise, clear, professional language for an activity entry." },
   ],
 };
 
