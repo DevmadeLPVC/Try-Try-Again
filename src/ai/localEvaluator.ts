@@ -111,29 +111,52 @@ Do not produce reasoning or a preamble. Return ONLY one compact JSON object with
 Score all five supplied categories 0–100. Use exact names. Return exactly 5 categories and at most 1 strength, 2 improvements, 1 recommendation, and 1 follow-up question. Keep every field within its word limit. Never fabricate missing evidence.`;
   const prompt = `ENTRY TYPE: ${entryType}\nRUBRIC (category, weight, and evaluation guidance): ${JSON.stringify(rubric)}\nSTUDENT RESPONSE:\n${text}`;
   const generationStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
-  const result = await model.chat.completions.create({
+  // Qwen3.5 works most reliably in WebLLM's streaming path. Accumulate
+  // every content delta so the parser receives the complete final answer.
+  const stream = await model.chat.completions.create({
+    stream: true,
     messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
     temperature: 0,
     max_tokens: 450,
     extra_body: { enable_thinking: false },
-    // Avoid WebLLM's JSON grammar matcher: it currently fails for this
-    // Qwen3.5 model/runtime combination before generation begins.
   });
-  const raw = result.choices?.[0]?.message?.content;
-  if (!raw) throw new Error("The local model returned an empty evaluation. Please try again.");
+  let raw = "";
+  for await (const chunk of stream as AsyncIterable<any>) {
+    const delta = chunk.choices?.[0]?.delta?.content;
+    if (typeof delta === "string") raw += delta;
+  }
+  if (!raw.trim()) throw new Error("Qwen returned no evaluation text. Please try again.");
 
-  // The prompt requests JSON, but some models may wrap it in Markdown fences
-  // or add a short preamble. Extract the JSON object defensively.
-  const jsonStart = raw.indexOf("{");
-  const jsonEnd = raw.lastIndexOf("}");
-  if (jsonStart < 0 || jsonEnd <= jsonStart) {
-    throw new Error("The local model returned a response that was not valid JSON. Please try again.");
+  // Remove any reasoning tags or Markdown fences, then extract the first
+  // balanced JSON object rather than slicing from the first to last brace.
+  const cleaned = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, "").replace(/```(?:json)?/gi, "").trim();
+  const jsonStart = cleaned.indexOf("{");
+  let jsonEnd = -1;
+  if (jsonStart >= 0) {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = jsonStart; i < cleaned.length; i++) {
+      const ch = cleaned[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === "\\\\") escaped = true;
+        else if (ch === '"') inString = false;
+      } else {
+        if (ch === '"') inString = true;
+        else if (ch === "{") depth++;
+        else if (ch === "}" && --depth === 0) { jsonEnd = i; break; }
+      }
+    }
+  }
+  if (jsonStart < 0 || jsonEnd < jsonStart) {
+    throw new Error("Qwen did not return a JSON object. Output preview: " + cleaned.slice(0, 220));
   }
   let parsed: any;
   try {
-    parsed = JSON.parse(raw.slice(jsonStart, jsonEnd + 1));
+    parsed = JSON.parse(cleaned.slice(jsonStart, jsonEnd + 1));
   } catch {
-    throw new Error("The local model's evaluation was incomplete or malformed. Please try again.");
+    throw new Error("Qwen's JSON was malformed or cut off. Output ending: " + cleaned.slice(-220));
   }
   const categories = rubric.map((item) => {
     const found = (parsed.categories || []).find((c: any) => c.name === item.name);
