@@ -81,7 +81,7 @@ export async function initializeLocalAI(onProgress?: (text: string) => void) {
 }
 
 function normalizeCategoryName(value: unknown) {
-  return String(value || "").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 function categoryFeedback(value: any) {
