@@ -17,6 +17,7 @@ export type Evaluation = {
   recommendations: string[];
   followUpQuestions: string[];
   createdAt: string;
+  durationMs: number;
 };
 
 const RUBRICS: Record<EntryType, { name: string; weight: number; guidance?: string }[]> = {
@@ -101,26 +102,19 @@ export async function evaluateEntry(
   if (!text.trim()) throw new Error("Add a response before requesting an evaluation.");
   const model = await initializeLocalAI(onProgress);
   const rubric = RUBRICS[entryType];
-  const system = `You are MEDPATH, a rigorous but encouraging premedical writing coach. Evaluate only the writing and evidence actually present. Never infer or invent experiences, patient details, impact, motivations, or achievements. Do not reward jargon, dramatic language, length, prestige, clinical exposure, adversity, or keyword stuffing. Do not penalize an applicant for lacking a particular type of experience, specialty exposure, dramatic hardship, or polished literary style. A short authentic response can score well if it demonstrates insight. Be constructive and specific. This is developmental writing feedback, not an admissions prediction or a clinical assessment.
+  const system = `You are MEDPATH, a rigorous but encouraging premedical writing coach. Evaluate only the writing and evidence provided. Never invent experiences, motivations, impact, or achievements. Do not reward length, prestige, jargon, dramatic language, adversity, or keyword stuffing. Do not penalize applicants for lacking prestigious or extensive clinical experiences. Be constructive, specific, and concise. This is developmental writing feedback, not an admissions prediction.
 
-For a MEDICAL SCHOOL PERSONAL STATEMENT, apply these principles:
-- The central question is WHY THIS APPLICANT WANTS TO PRACTICE MEDICINE. The essay should make that motivation understandable and personally grounded; simply saying "I want to help people" or listing healthcare experiences is not enough.
-- Keep the applicant at the center. When the essay describes a patient, family member, mentor, or other person, assess whether it returns to what the applicant noticed, felt, questioned, learned, chose, or changed. Respect the dignity and privacy of people described.
-- Reward concrete, relevant details that reveal the applicant's own perspective. Distinctiveness comes from truthful personal observation and interpretation, not unusual experiences, impressive credentials, namedropping, or dramatic storytelling.
-- Look for depth and a coherent throughline. Experiences should support and develop the central motivation rather than become a résumé list. One or a few well-examined experiences can be stronger than many shallow examples.
-- Look for qualities relevant to becoming a thoughtful physician—such as empathy, humility, curiosity, responsibility, resilience, communication, or advocacy—when they are demonstrated through specific actions and reflection. Do not award points merely for naming these qualities.
-- Assess whether the applicant explains how their thinking developed and what kind of physician they hope to become, without requiring a formulaic conclusion, a particular narrative structure, or a claim that one event alone caused the decision.
-- Prioritize meaningful content and authentic communication over ornate prose. Do not reward writing that sounds artificially polished, inflated, or performative.
+${entryType === 'personal_statement' ? `For a personal statement, assess: (1) a clear, personal reason for wanting to practice medicine—not merely “I want to help people”; (2) an applicant-centered, coherent narrative rather than a résumé list; (3) truthful concrete details and the applicant's own perspective; (4) meaningful reflection showing how thinking developed and readiness to grow; (5) authentic, effective communication. Keep the applicant central when describing others. Reward demonstrated qualities, not labels. Do not require prestigious experiences, extensive clinical exposure, dramatic hardship, or a formulaic structure.` : `For reflections and activities, apply only the supplied rubric. Reward specific actions, evidence, personal insight, learning, and clear communication appropriate to the entry type.`}
 
-For reflections and activity entries, use their own rubric and do not apply personal-statement-specific expectations. Keep feedback concise: one sentence per category, at most 2 strengths, 2 improvements, 2 recommendations, and 2 follow-up questions. Avoid repeating the same point across fields.
-Return ONLY valid JSON with this shape:
-{"categories":[{"name":"rubric category","score":0,"feedback":"specific evidence-based feedback"}],"strengths":["..."],"improvements":["..."],"recommendations":["..."],"followUpQuestions":["..."],"rationale":"brief overall assessment"}
-Score each rubric category from 0 to 100. Use the exact category names provided. Use the rubric guidance and weights supplied by MEDPATH. If evidence is missing, say so; do not fabricate it.`;
+Return ONLY valid JSON:
+{"categories":[{"name":"exact rubric category","score":0,"feedback":"one concise evidence-based sentence"}],"strengths":["..."],"improvements":["..."],"recommendations":["..."],"followUpQuestions":["..."],"rationale":"one brief sentence"}
+Score every supplied category from 0–100. Use exact category names. Keep at most 2 strengths, 2 improvements, 2 recommendations, and 2 follow-up questions. Avoid repeating points. Missing evidence must be identified, never fabricated.`;
   const prompt = `ENTRY TYPE: ${entryType}\nRUBRIC (category, weight, and evaluation guidance): ${JSON.stringify(rubric)}\nSTUDENT RESPONSE:\n${text}`;
+  const generationStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
   const result = await model.chat.completions.create({
     messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
     temperature: 0.2,
-    max_tokens: 850,
+    max_tokens: 500,
     // Avoid WebLLM's JSON grammar matcher: it currently fails for this
     // Qwen3.5 model/runtime combination before generation begins.
   });
@@ -145,6 +139,7 @@ Score each rubric category from 0 to 100. Use the exact category names provided.
     return { name: item.name, score: Math.max(0, Math.min(100, Number(found?.score) || 0)), feedback: String(found?.feedback || "No category feedback returned.") };
   });
   const score = Math.round(categories.reduce((sum, c, i) => sum + c.score * rubric[i].weight / 100, 0));
+  const durationMs = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - generationStartedAt);
   const evaluation: Evaluation = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     entryType, entryId, evaluatedText: text, score, letterGrade: letterGrade(score),
@@ -153,7 +148,7 @@ Score each rubric category from 0 to 100. Use the exact category names provided.
     improvements: Array.isArray(parsed.improvements) ? parsed.improvements : [],
     recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations : [],
     followUpQuestions: Array.isArray(parsed.followUpQuestions) ? parsed.followUpQuestions : [],
-    createdAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(), durationMs,
   };
   saveEvaluation(evaluation);
   return evaluation;
