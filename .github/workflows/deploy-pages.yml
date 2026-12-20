@@ -24,6 +24,8 @@ jobs:
         run: npm install
       - name: Install Expo web dependencies
         run: npx expo install react-dom react-native-web @expo/metro-runtime
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
       - name: Export web app
         run: npx expo export --platform web
       - name: Add nojekyll
