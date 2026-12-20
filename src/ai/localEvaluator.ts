@@ -129,7 +129,7 @@ Score all five supplied categories 0–100. Use exact names. Return exactly 5 ca
 
   // Remove any reasoning tags or Markdown fences, then extract the first
   // balanced JSON object rather than slicing from the first to last brace.
-  const cleaned = raw.replace(/<think>[\\s\\S]*?<\\/think>/gi, "").replace(/```(?:json)?/gi, "").trim();
+  const cleaned = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/```(?:json)?/gi, "").trim();
   const jsonStart = cleaned.indexOf("{");
   let jsonEnd = -1;
   if (jsonStart >= 0) {
@@ -140,7 +140,7 @@ Score all five supplied categories 0–100. Use exact names. Return exactly 5 ca
       const ch = cleaned[i];
       if (inString) {
         if (escaped) escaped = false;
-        else if (ch === "\\\\") escaped = true;
+        else if (ch === "\\") escaped = true;
         else if (ch === '"') inString = false;
       } else {
         if (ch === '"') inString = true;
