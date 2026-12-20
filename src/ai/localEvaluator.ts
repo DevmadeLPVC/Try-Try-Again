@@ -80,6 +80,14 @@ export async function initializeLocalAI(onProgress?: (text: string) => void) {
   }
 }
 
+function normalizeCategoryName(value: unknown) {
+  return String(value || "").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function categoryFeedback(value: any) {
+  const feedback = value?.feedback ?? value?.comment ?? value?.rationale ?? value?.evidence ?? value?.notes;
+  return typeof feedback === "string" ? feedback.trim() : "";
+}
 function letterGrade(score: number) {
   if (score >= 93) return "A";
   if (score >= 90) return "A-";
@@ -107,7 +115,7 @@ export async function evaluateEntry(
     entryType === "personal_statement"
       ? "For personal statements, assess a convincing personal reason for practicing medicine, a coherent applicant-centered narrative, truthful details and individual perspective, meaningful reflection, and authentic clear writing. Do not demand a formula, prestige, extensive exposure, or hardship."
       : "For reflections and activities, assess the supplied categories using concrete actions, contribution, insight, learning, and clear communication appropriate to the entry.",
-    "Return only compact JSON with this shape: {\"categories\":[{\"name\":\"exact category name\",\"score\":0,\"feedback\":\"reason and next step, max 18 words\"}],\"strengths\":[\"specific, max 10 words\"],\"improvements\":[\"specific, max 10 words\"],\"recommendations\":[\"actionable, max 14 words\"],\"followUpQuestions\":[\"one useful question, max 12 words\"]}. Score all five categories 0–100 and use exact names. Return all five. Include one strength, up to two improvements, one recommendation, and one question. For every category, explain the score with a response detail or missing detail, then give one concrete next step. Make comments distinct. Never omit feedback or invent evidence.",
+    "Return only compact JSON with this shape: {\"categories\":[{\"name\":\"exact category name\",\"score\":0,\"feedback\":\"reason and next step, max 18 words\"}],\"strengths\":[\"specific, max 10 words\"],\"improvements\":[\"specific, max 10 words\"],\"recommendations\":[\"actionable, max 14 words\"],\"followUpQuestions\":[\"one useful question, max 12 words\"]}. Score all five categories 0–100 and use exact names. Return exactly five categories in the same order as the rubric. Include one strength, up to two improvements, one recommendation, and one question. For every category, explain the score with a response detail or missing detail, then give one concrete next step. Make comments distinct. Never omit feedback or invent evidence.",
   ].join("\n");
   const prompt = [
     `ENTRY TYPE: ${entryType}`,
@@ -122,7 +130,7 @@ export async function evaluateEntry(
     stream: true,
     messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
     temperature: 0,
-    max_tokens: 500,
+    max_tokens: 700,
     extra_body: { enable_thinking: false },
   });
   let raw = "";
@@ -163,15 +171,16 @@ export async function evaluateEntry(
   } catch {
     throw new Error("Qwen's JSON was malformed or cut off. Output ending: " + cleaned.slice(-220));
   }
-  if (!Array.isArray(parsed.categories) || rubric.some((item) => {
-    const found = parsed.categories.find((category: any) => category.name === item.name);
-    return !found || typeof found.feedback !== "string" || !found.feedback.trim();
-  })) {
-    throw new Error("The coach did not return direct feedback for every rubric category. Please try again.");
-  }
-  const categories = rubric.map((item) => {
-    const found = (parsed.categories || []).find((c: any) => c.name === item.name);
-    return { name: item.name, score: Math.max(0, Math.min(100, Number(found?.score) || 0)), feedback: String(found?.feedback || "No category feedback returned.") };
+  const returnedCategories = Array.isArray(parsed.categories) ? parsed.categories : [];
+  const categories = rubric.map((item, index) => {
+    const expectedName = normalizeCategoryName(item.name);
+    const found = returnedCategories.find((category: any) => normalizeCategoryName(category.name) === expectedName)
+      || (returnedCategories.length === rubric.length ? returnedCategories[index] : undefined);
+    const feedback = categoryFeedback(found);
+    if (!feedback) {
+      throw new Error("The coach omitted direct feedback for " + item.name + ". Please try again.");
+    }
+    return { name: item.name, score: Math.max(0, Math.min(100, Number(found?.score) || 0)), feedback };
   });
   const score = Math.round(categories.reduce((sum, c, i) => sum + c.score * rubric[i].weight / 100, 0));
   const durationMs = Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - generationStartedAt);
