@@ -106,15 +106,16 @@ export async function evaluateEntry(
 
 ${entryType === 'personal_statement' ? `For a personal statement, assess personal motivation for practicing medicine (not only wanting to help), applicant-centered coherent narrative, concrete truthful details and individual perspective, meaningful reflection and growth, and authentic clear writing. Do not require prestige, extensive clinical exposure, dramatic hardship, or a formula.` : `For reflections and activities, apply the supplied rubric: reward specific actions, evidence, personal insight, learning, contribution, and clear communication appropriate to the entry.`}
 
-Return ONLY valid compact JSON with this exact shape:
-{"categories":[{"name":"exact category name","score":0,"feedback":"brief evidence-based sentence"}],"strengths":["brief point"],"improvements":["brief point"],"recommendations":["brief action"],"followUpQuestions":["brief question"],"rationale":"brief sentence"}
-Score all five supplied categories 0–100. Use exact names. Return at most 1 strength, 2 improvements, 1 recommendation, and 1 follow-up question. Keep every feedback field short. Never fabricate missing evidence.`;
+Do not produce reasoning or a preamble. Return ONLY one compact JSON object with this exact shape:
+{"categories":[{"name":"exact category name","score":0,"feedback":"max 8 words"}],"strengths":["max 8 words"],"improvements":["max 8 words"],"recommendations":["max 10 words"],"followUpQuestions":["max 10 words"],"rationale":"max 12 words"}
+Score all five supplied categories 0–100. Use exact names. Return exactly 5 categories and at most 1 strength, 2 improvements, 1 recommendation, and 1 follow-up question. Keep every field within its word limit. Never fabricate missing evidence.`;
   const prompt = `ENTRY TYPE: ${entryType}\nRUBRIC (category, weight, and evaluation guidance): ${JSON.stringify(rubric)}\nSTUDENT RESPONSE:\n${text}`;
   const generationStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
   const result = await model.chat.completions.create({
     messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
-    temperature: 0.2,
-    max_tokens: 300,
+    temperature: 0,
+    max_tokens: 450,
+    extra_body: { enable_thinking: false },
     // Avoid WebLLM's JSON grammar matcher: it currently fails for this
     // Qwen3.5 model/runtime combination before generation begins.
   });
