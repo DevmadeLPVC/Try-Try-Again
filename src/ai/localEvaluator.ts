@@ -107,11 +107,11 @@ export async function evaluateEntry(
     entryType === "personal_statement"
       ? "For personal statements, assess a convincing personal reason for practicing medicine, a coherent applicant-centered narrative, truthful details and individual perspective, meaningful reflection, and authentic clear writing. Do not demand a formula, prestige, extensive exposure, or hardship."
       : "For reflections and activities, assess the supplied categories using concrete actions, contribution, insight, learning, and clear communication appropriate to the entry.",
-    "Return only compact JSON with this shape: {\"categories\":[{\"name\":\"exact category name\",\"score\":0,\"feedback\":\"evidence-based, max 10 words\"}],\"strengths\":[\"specific, max 10 words\"],\"improvements\":[\"specific, max 10 words\"],\"recommendations\":[\"actionable, max 14 words\"],\"followUpQuestions\":[\"one useful question, max 12 words\"]}. Score each of the five supplied categories 0–100 and use exact names. Include one strength, up to two improvements, one recommendation, and one question. Name concrete evidence or a specific missing detail. Never fabricate.",
+    "Return only compact JSON with this shape: {\"categories\":[{\"name\":\"exact category name\",\"score\":0,\"feedback\":\"evidence-based, max 10 words\"}],\"strengths\":[\"specific, max 10 words\"],\"improvements\":[\"specific, max 10 words\"],\"recommendations\":[\"actionable, max 14 words\"],\"followUpQuestions\":[\"one useful question, max 12 words\"]}. Score all five categories 0–100 and use exact names. Return all five. Include one strength, up to two improvements, one recommendation, and one question. For every category, explain the score with a response detail or missing detail, then give one concrete next step. Make comments distinct. Never omit feedback or invent evidence.",
   ].join("\n");
   const prompt = [
     `ENTRY TYPE: ${entryType}`,
-    `RUBRIC: ${rubric.map(({ name, weight }) => `${name} (${weight}%)`).join("; ")}`,
+    `RUBRIC: ${rubric.map(({ name, weight, guidance }) => `${name} (${weight}%): ${guidance || "Use response evidence."}`).join("; ")}`,
     "STUDENT RESPONSE:",
     text,
   ].join("\n");
@@ -122,7 +122,7 @@ export async function evaluateEntry(
     stream: true,
     messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
     temperature: 0,
-    max_tokens: 300,
+    max_tokens: 500,
     extra_body: { enable_thinking: false },
   });
   let raw = "";
@@ -162,6 +162,12 @@ export async function evaluateEntry(
     parsed = JSON.parse(cleaned.slice(jsonStart, jsonEnd + 1));
   } catch {
     throw new Error("Qwen's JSON was malformed or cut off. Output ending: " + cleaned.slice(-220));
+  }
+  if (!Array.isArray(parsed.categories) || rubric.some((item) => {
+    const found = parsed.categories.find((category: any) => category.name === item.name);
+    return !found || typeof found.feedback !== "string" || !found.feedback.trim();
+  })) {
+    throw new Error("The coach did not return direct feedback for every rubric category. Please try again.");
   }
   const categories = rubric.map((item) => {
     const found = (parsed.categories || []).find((c: any) => c.name === item.name);
