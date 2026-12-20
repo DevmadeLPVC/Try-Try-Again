@@ -108,13 +108,13 @@ export async function evaluateEntry(
       ? "For personal statements, assess a convincing personal reason for practicing medicine, a coherent applicant-centered narrative, truthful details and individual perspective, meaningful reflection, and authentic clear writing. Do not demand a formula, prestige, extensive exposure, or hardship.",
       : "For reflections and activities, assess the supplied categories using concrete actions, contribution, insight, learning, and clear communication appropriate to the entry.",
     "Return only compact JSON with this shape: {\"categories\":[{\"name\":\"exact category name\",\"score\":0,\"feedback\":\"evidence-based, max 10 words\"}],\"strengths\":[\"specific, max 10 words\"],\"improvements\":[\"specific, max 10 words\"],\"recommendations\":[\"actionable, max 14 words\"],\"followUpQuestions\":[\"one useful question, max 12 words\"]}. Score each of the five supplied categories 0–100 and use exact names. Include one strength, up to two improvements, one recommendation, and one question. Name concrete evidence or a specific missing detail. Never fabricate.",
-  ].join("\\n");
+  ].join("\n");
   const prompt = [
     `ENTRY TYPE: ${entryType}`,
     `RUBRIC: ${rubric.map(({ name, weight }) => `${name} (${weight}%)`).join("; ")}`,
     "STUDENT RESPONSE:",
     text,
-  ].join("\\n");
+  ].join("\n");
   const generationStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
   // Qwen3.5 works most reliably in WebLLM's streaming path. Accumulate
   // every content delta so the parser receives the complete final answer.
