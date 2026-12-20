@@ -102,14 +102,19 @@ export async function evaluateEntry(
   if (!text.trim()) throw new Error("Add a response before requesting an evaluation.");
   const model = await initializeLocalAI(onProgress);
   const rubric = RUBRICS[entryType];
-  const system = `You are MEDPATH, a rigorous, encouraging premedical writing coach. Judge only evidence in the student's text. Never invent experiences. Do not reward length, prestige, jargon, drama, or adversity. Do not penalize lack of prestigious or extensive clinical exposure. Give concise, specific, developmental feedback; this is not an admissions prediction.
-
-${entryType === 'personal_statement' ? `For a personal statement, assess personal motivation for practicing medicine (not only wanting to help), applicant-centered coherent narrative, concrete truthful details and individual perspective, meaningful reflection and growth, and authentic clear writing. Do not require prestige, extensive clinical exposure, dramatic hardship, or a formula.` : `For reflections and activities, apply the supplied rubric: reward specific actions, evidence, personal insight, learning, contribution, and clear communication appropriate to the entry.`}
-
-Do not produce reasoning or a preamble. Return ONLY one compact JSON object with this exact shape:
-{"categories":[{"name":"exact category name","score":0,"feedback":"max 8 words"}],"strengths":["max 8 words"],"improvements":["max 8 words"],"recommendations":["max 10 words"],"followUpQuestions":["max 10 words"],"rationale":"max 12 words"}
-Score all five supplied categories 0–100. Use exact names. Return exactly 5 categories and at most 1 strength, 2 improvements, 1 recommendation, and 1 follow-up question. Keep every field within its word limit. Never fabricate missing evidence.`;
-  const prompt = `ENTRY TYPE: ${entryType}\nRUBRIC (category, weight, and evaluation guidance): ${JSON.stringify(rubric)}\nSTUDENT RESPONSE:\n${text}`;
+  const system = [
+    "You are MEDPATH, an encouraging and rigorous premedical writing coach. Judge only evidence in the response; never invent experiences or reward length, prestige, jargon, drama, or adversity. Do not penalize limited clinical exposure. Give concise, specific developmental feedback, not an admissions prediction.",
+    entryType === "personal_statement"
+      ? "For personal statements, assess a convincing personal reason for practicing medicine, a coherent applicant-centered narrative, truthful details and individual perspective, meaningful reflection, and authentic clear writing. Do not demand a formula, prestige, extensive exposure, or hardship.",
+      : "For reflections and activities, assess the supplied categories using concrete actions, contribution, insight, learning, and clear communication appropriate to the entry.",
+    "Return only compact JSON with this shape: {\"categories\":[{\"name\":\"exact category name\",\"score\":0,\"feedback\":\"evidence-based, max 10 words\"}],\"strengths\":[\"specific, max 10 words\"],\"improvements\":[\"specific, max 10 words\"],\"recommendations\":[\"actionable, max 14 words\"],\"followUpQuestions\":[\"one useful question, max 12 words\"]}. Score each of the five supplied categories 0–100 and use exact names. Include one strength, up to two improvements, one recommendation, and one question. Name concrete evidence or a specific missing detail. Never fabricate.",
+  ].join("\\n");
+  const prompt = [
+    `ENTRY TYPE: ${entryType}`,
+    `RUBRIC: ${rubric.map(({ name, weight }) => `${name} (${weight}%)`).join("; ")}`,
+    "STUDENT RESPONSE:",
+    text,
+  ].join("\\n");
   const generationStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
   // Qwen3.5 works most reliably in WebLLM's streaming path. Accumulate
   // every content delta so the parser receives the complete final answer.
@@ -117,7 +122,7 @@ Score all five supplied categories 0–100. Use exact names. Return exactly 5 ca
     stream: true,
     messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
     temperature: 0,
-    max_tokens: 450,
+    max_tokens: 300,
     extra_body: { enable_thinking: false },
   });
   let raw = "";
