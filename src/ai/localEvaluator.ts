@@ -1,7 +1,7 @@
 import { CreateMLCEngine, type MLCEngine } from "@mlc-ai/web-llm";
 
-export const MEDPATH_MODEL = "Qwen3.5-2B-q4f16_1-MLC";
-export const MEDPATH_MODEL_FALLBACK = "Qwen3.5-2B-q4f32_1-MLC";
+export const MEDPATH_MODEL = "Qwen3.5-0.8B-q4f16_1-MLC";
+export const MEDPATH_MODEL_FALLBACK = "Qwen3.5-0.8B-q4f32_1-MLC";
 export type EntryType = "reflection" | "personal_statement" | "activity";
 
 export type Evaluation = {
@@ -63,7 +63,7 @@ export async function initializeLocalAI(onProgress?: (text: string) => void) {
   const adapter = await (navigator as any).gpu.requestAdapter();
   if (!adapter) throw new Error("No compatible WebGPU adapter was found.");
   const modelId = adapter.features?.has("shader-f16") ? MEDPATH_MODEL : MEDPATH_MODEL_FALLBACK;
-  onProgress?.(`Preparing ${modelId}. The first download is approximately 1 GB and will be cached by your browser.`);
+  onProgress?.(`Preparing ${modelId}. The first download is approximately 1.6 GB and will be cached by your browser.`);
   loading = CreateMLCEngine(modelId, {
     context_window_size: 4096,
     initProgressCallback: (report) => {
@@ -102,19 +102,19 @@ export async function evaluateEntry(
   if (!text.trim()) throw new Error("Add a response before requesting an evaluation.");
   const model = await initializeLocalAI(onProgress);
   const rubric = RUBRICS[entryType];
-  const system = `You are MEDPATH, a rigorous but encouraging premedical writing coach. Evaluate only the writing and evidence provided. Never invent experiences, motivations, impact, or achievements. Do not reward length, prestige, jargon, dramatic language, adversity, or keyword stuffing. Do not penalize applicants for lacking prestigious or extensive clinical experiences. Be constructive, specific, and concise. This is developmental writing feedback, not an admissions prediction.
+  const system = `You are MEDPATH, a rigorous, encouraging premedical writing coach. Judge only evidence in the student's text. Never invent experiences. Do not reward length, prestige, jargon, drama, or adversity. Do not penalize lack of prestigious or extensive clinical exposure. Give concise, specific, developmental feedback; this is not an admissions prediction.
 
-${entryType === 'personal_statement' ? `For a personal statement, assess: (1) a clear, personal reason for wanting to practice medicine—not merely “I want to help people”; (2) an applicant-centered, coherent narrative rather than a résumé list; (3) truthful concrete details and the applicant's own perspective; (4) meaningful reflection showing how thinking developed and readiness to grow; (5) authentic, effective communication. Keep the applicant central when describing others. Reward demonstrated qualities, not labels. Do not require prestigious experiences, extensive clinical exposure, dramatic hardship, or a formulaic structure.` : `For reflections and activities, apply only the supplied rubric. Reward specific actions, evidence, personal insight, learning, and clear communication appropriate to the entry type.`}
+${entryType === 'personal_statement' ? `For a personal statement, assess personal motivation for practicing medicine (not only wanting to help), applicant-centered coherent narrative, concrete truthful details and individual perspective, meaningful reflection and growth, and authentic clear writing. Do not require prestige, extensive clinical exposure, dramatic hardship, or a formula.` : `For reflections and activities, apply the supplied rubric: reward specific actions, evidence, personal insight, learning, contribution, and clear communication appropriate to the entry.`}
 
-Return ONLY valid JSON:
-{"categories":[{"name":"exact rubric category","score":0,"feedback":"one concise evidence-based sentence"}],"strengths":["..."],"improvements":["..."],"recommendations":["..."],"followUpQuestions":["..."],"rationale":"one brief sentence"}
-Score every supplied category from 0–100. Use exact category names. Keep at most 2 strengths, 2 improvements, 2 recommendations, and 2 follow-up questions. Avoid repeating points. Missing evidence must be identified, never fabricated.`;
+Return ONLY valid compact JSON with this exact shape:
+{"categories":[{"name":"exact category name","score":0,"feedback":"brief evidence-based sentence"}],"strengths":["brief point"],"improvements":["brief point"],"recommendations":["brief action"],"followUpQuestions":["brief question"],"rationale":"brief sentence"}
+Score all five supplied categories 0–100. Use exact names. Return at most 1 strength, 2 improvements, 1 recommendation, and 1 follow-up question. Keep every feedback field short. Never fabricate missing evidence.`;
   const prompt = `ENTRY TYPE: ${entryType}\nRUBRIC (category, weight, and evaluation guidance): ${JSON.stringify(rubric)}\nSTUDENT RESPONSE:\n${text}`;
   const generationStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
   const result = await model.chat.completions.create({
     messages: [{ role: "system", content: system }, { role: "user", content: prompt }],
     temperature: 0.2,
-    max_tokens: 500,
+    max_tokens: 300,
     // Avoid WebLLM's JSON grammar matcher: it currently fails for this
     // Qwen3.5 model/runtime combination before generation begins.
   });
